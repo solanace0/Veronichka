@@ -5,7 +5,7 @@
 //   stabilizing.enabled         — діють стабілізаційні (погодинні) відключення.
 // Це дані самого оператора, а не здогад за текстом новин, тому вони головне джерело статусу.
 // Сайт ДТЕК закритий захистом, його напряму не обходимо — лише відкрите дзеркало.
-import { MIRROR_BASE as BASE, AREAS, ALL_FLAG_FILES } from './_regions.js';
+import { MIRROR_BASE as BASE, MIRROR_ALT_BASE as ALT_BASE, OE_BASE, AREAS, ALL_FLAG_FILES } from './_regions.js';
 export const FILES = ALL_FLAG_FILES;
 const UA = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130 Safari/537.36', 'accept-language': 'uk-UA,uk;q=0.9' };
 const STALE_MS = 3 * 36e5; // дзеркало оновлюється кожні ~5 хв; старше 3 год — вважаємо застарілим
@@ -87,7 +87,16 @@ async function getJson(url) {
 
 // Тягнемо всі файли паралельно; повертаємо розібрані прапорці й помилки (для діагностики)
 export async function fetchFlags(files = FILES) {
-  const settled = await Promise.allSettled(files.map(async (f) => parseFlags(await getJson(BASE + f), f)));
+  // основне дзеркало; якщо файл не відкрився або застарів — пробуємо запасне й беремо свіжіший знімок
+  const one = async (f) => {
+    // файли ДТЕК лежать у двох дзеркалах, файли обленерго — в OE_OUTAGE_DATA; зайві адреси дають 404 і ігноруються
+    const rs = await Promise.allSettled([BASE, ALT_BASE, OE_BASE].map((b) => getJson(b + f)));
+    const ps = rs.filter((r) => r.status === 'fulfilled').map((r) => parseFlags(r.value, f)).filter(Boolean);
+    if (ps.length) return ps.sort((x, y) => (y.updatedTs || 0) - (x.updatedTs || 0))[0];
+    const bad = rs.find((r) => r.status === 'rejected');
+    throw (bad && bad.reason) || new Error('немає полів emergency/stabilizing');
+  };
+  const settled = await Promise.allSettled(files.map(one));
   const flags = [], errors = [];
   settled.forEach((s, i) => {
     if (s.status === 'fulfilled' && s.value) flags.push(s.value);

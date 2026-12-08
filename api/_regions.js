@@ -10,20 +10,23 @@
 //  oblast — для міст Дніпровщини, окремих від трьох основних: прапорці районів не розбираємо по назві міста.
 // Для зон без джерела (mirror: null) графік не вигадуємо: API відповідає «скоро».
 export const MIRROR_BASE = 'https://raw.githubusercontent.com/Baskerville42/outage-data-ua/main/data/';
+// Той самий репозиторій тепер живе й під організацією uapowerguardkit: беремо як запасне дзеркало, якщо основне не відповідає або застаріло
+export const MIRROR_ALT_BASE = 'https://raw.githubusercontent.com/uapowerguardkit/outage-data-ua/main/data/';
+const DTEK_ALT = (files) => ({ base: MIRROR_ALT_BASE, files, label: 'сайт ДТЕК (запасне дзеркало)' });
 export const OE_BASE = 'https://raw.githubusercontent.com/yaroslav2901/OE_OUTAGE_DATA/main/data/';
 const OE_LABEL = 'OE_OUTAGE_DATA (сайт обленерго)';
 // Файли названі за транслітерацією компанії, написання в репозиторії не однакове (oblenergo / oblenerho), тому для частини областей є кілька кандидатів: береться перший робочий.
-const oe = (name, operator, files, extra = {}) => ({ name, operator, mirror: files, base: OE_BASE, label: OE_LABEL, flags: [], ...extra });
+const oe = (name, operator, files, extra = {}) => ({ name, operator, mirror: files, base: OE_BASE, label: OE_LABEL, flags: files, ...extra });
 const DNIPRO = ['dnipro.json', 'dnipro-oblast.json'];
 export const AREAS = {
-  kr: { name: 'Кривий Ріг', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true, koly: true },
-  dp: { name: 'Дніпро', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true },
-  kz: { name: 'Кам’янське', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true },
-  dn: { name: 'Дніпропетровська область', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true, oblast: true },
-  ky: { name: 'Київ', operator: 'ДТЕК Київські електромережі', mirror: ['kyiv.json'], flags: ['kyiv.json'] },
-  kv: { name: 'Київська область', operator: 'ДТЕК Київські регіональні електромережі', mirror: ['kyiv-region.json'], flags: ['kyiv-region.json'] },
-  od: { name: 'Одеса та Одеська область', operator: 'ДТЕК Одеські електромережі', mirror: ['odesa.json'], flags: ['odesa.json'] },
-  lv: { name: 'Львів та Львівська область', operator: 'Львівобленерго', mirror: ['Lvivoblenerho.json', 'Lvivoblenergo.json'], base: OE_BASE, label: OE_LABEL, loe: true, flags: [] },
+  kr: { name: 'Кривий Ріг', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, alt: DTEK_ALT(DNIPRO), flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true, koly: true },
+  dp: { name: 'Дніпро', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, alt: DTEK_ALT(DNIPRO), flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true },
+  kz: { name: 'Кам’янське', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, alt: DTEK_ALT(DNIPRO), flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true },
+  dn: { name: 'Дніпропетровська область', operator: 'ДТЕК Дніпровські електромережі', mirror: DNIPRO, alt: DTEK_ALT(DNIPRO), flags: ['dnipro-oblast.json', 'dnipro.json'], yasno: true, oblast: true },
+  ky: { name: 'Київ', operator: 'ДТЕК Київські електромережі', mirror: ['kyiv.json'], alt: DTEK_ALT(['kyiv.json']), flags: ['kyiv.json'] },
+  kv: { name: 'Київська область', operator: 'ДТЕК Київські регіональні електромережі', mirror: ['kyiv-region.json'], alt: DTEK_ALT(['kyiv-region.json']), flags: ['kyiv-region.json'] },
+  od: { name: 'Одеса та Одеська область', operator: 'ДТЕК Одеські електромережі', mirror: ['odesa.json'], alt: DTEK_ALT(['odesa.json']), flags: ['odesa.json'] },
+  lv: { name: 'Львів та Львівська область', operator: 'Львівобленерго', mirror: ['Lvivoblenerho.json', 'Lvivoblenergo.json'], base: OE_BASE, label: OE_LABEL, loe: true, flags: ['Lvivoblenerho.json', 'Lvivoblenergo.json'] },
   // Інші області: відкриті дані самих обленерго (OE_OUTAGE_DATA), той самий формат, що й дзеркало ДТЕК
   pl: oe('Полтавська область', 'Полтаваобленерго', ['Poltavaoblenergo.json'], { alt: { base: 'https://raw.githubusercontent.com/findme88/poltava-outage-data/main/data/', files: ['Poltavaoblenergo.json'], label: 'poltava-outage-data (сайт Полтаваобленерго)' } }),
   kh: oe('Харківська область', 'Харківобленерго', ['Kharkivoblenerho.json', 'Kharkivoblenergo.json']),

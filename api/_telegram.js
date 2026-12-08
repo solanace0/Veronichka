@@ -6,8 +6,8 @@
 //   dnipropetrovskaODA — Дніпропетровська обласна військова адміністрація
 //   vilkul             — Рада оборони Кривого Рогу (Олександр Вілкул)
 // Інші канали можна додати змінною середовища TG_CHANNELS (через кому) у налаштуваннях Vercel.
-export const CHANNELS = (process.env.TG_CHANNELS || 'dtek_ua,ukrenergo,dnipropetrovskaODA,vilkul').split(',').map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_]{4,40}$/.test(s));
-const LABEL = { ukrenergo: 'Укренерго', dtek_ua: 'ДТЕК', dnipropetrovskaoda: 'Дніпропетровська ОВА', vilkul: 'Рада оборони Кривого Рогу' };
+export const CHANNELS = (process.env.TG_CHANNELS || 'dtek_ua,ukrenergo,energyofukraine,lvivoblenergo,dnipropetrovskaODA,vilkul').split(',').map((s) => s.trim()).filter((s) => /^[A-Za-z0-9_]{4,40}$/.test(s));
+const LABEL = { ukrenergo: 'Укренерго', energyofukraine: 'Міненерго', lvivoblenergo: 'Львівобленерго', dtek_ua: 'ДТЕК', dnipropetrovskaoda: 'Дніпропетровська ОВА', vilkul: 'Рада оборони Кривого Рогу' };
 export const label = (ch) => LABEL[String(ch).toLowerCase()] || '@' + ch;
 const MAX_AGE_H = 30;    // стан «діє/скасовано» рахуємо за повідомленнями не старшими за 30 год
 const FEED_AGE_H = 36;   // стрічка свіжих повідомлень — за 36 год
@@ -30,11 +30,12 @@ export function parseChannel(html, channel) {
   return out;
 }
 
+import { AREA_CODES } from './_regions.js';
 const L = '[а-яіїєґ]*';
 // Канали, чиї оголошення можуть запускати статус «оголошено». Усі інші (ОВА, Рада оборони) — лише стрічка новин.
-const OPERATORS = new Set(['dtek_ua', 'ukrenergo']);
+const OPERATORS = new Set(['dtek_ua', 'ukrenergo', 'energyofukraine', 'lvivoblenergo']);
 // Канал про одне місто: його пости стосуються цього міста, навіть якщо слово «Кривий Ріг» у тексті не згадано.
-const HOME = { vilkul: ['kr'] };
+const HOME = { vilkul: ['kr'], lvivoblenergo: ['lv'] };
 const ANN_AGE_H = 8; // оголошення оператора вважаємо актуальним 8 годин, якщо його не скасовано
 
 const EM = `(?:екстрен${L}|аварійн${L})`;
@@ -50,7 +51,7 @@ const RE = {
   kr: /Крив(ий|ого|ому)\s+Р(іг|огу|озі)|Криворіж[а-яіїєґ]*/i,
   // інші зони: Київ (місто), Київська область, Одеса й Одеська область
   ky: /Київ(?![а-яіїєґ])|Києв[а-яіїєґ]*/i,
-  kv: /Київськ[а-яіїєґ]*\s+(?:област|обл)[а-яіїєґ]*|Київщин[а-яіїєґ]*/i,
+  kv: /Київськ[а-яіїєґ]*\s+(?:област|обл)[а-яіїєґ]*|Київщин[а-яіїєґ]*|Київськ(?:ій|ої)(?=\s*[,;]|\s+та\s)/i,
   od: /Одес[а-яіїєґ]*|Одещин[а-яіїєґ]*/i,
   // ЗАПРОВАДЖЕННЯ: потрібне дієслово введення поряд зі словосполученням «екстрені відключення» або «графіки не діють»
   start: new RegExp(`${VERB}[^.!?]{0,40}${EM}\\s+${OUTW}|${EM}\\s+${OUTW}[^.!?]{0,40}${VERB}|(?:графік${L}|стабілізаційн${L})[^.!?]{0,50}не\\s+(?:діють|діятимуть|застосовуються|застосовуватимуться)|відключен${L}\\s+(?:поза|без)\\s+графік${L}`, 'i'),
@@ -59,6 +60,14 @@ const RE = {
   cancel: new RegExp(`(скасован${L}|припинен${L}|завершен${L}|більше\\s+не\\s+діють)[^.!?]{0,60}${EM}|${EM}\\s+${OUTW}[^.!?]{0,50}(скасован${L}|припинен${L}|завершен${L}|не\\s+діють\\s+більше)|повернул${L}\\s+до\\s+(графік|стабілізац)${L}|відновлен${L}\\s+(дію\\s+)?(графік|стабілізац)${L}|повертаємось\\s+до\\s+графік${L}|екстрен${L}\\s+(відключен|вимкнен)${L}\\s+(скасов|припин|завершен)`, 'i'),
   // Будь-яка інформація про світло (для стрічки). Окремі «війна»-пости без слів про світло відсікаємо.
   feed: /(?:без|немає|нема|зникл[оа])\s+(?:світл|електр)|знеструм|відключен|вимкнен|екстрен[а-яіїєґ]*\s+(?:відключ|заход)|аварійн|стабілізаційн|електропостач|енергосистем|енергетичн|графік[а-яіїєґ]*\s+(?:відключ|погодин)|генератор/i
+};
+// Інші області (зони застосунку): згадка області чи її центру в оголошенні оператора/Міненерго
+const REGIONS = {
+  lv: /Львів(?![а-яіїєґ])|Львівськ[а-яіїєґ]*|Львівщин[а-яіїєґ]*/i,
+  pl: /Полтав[а-яіїєґ]*/i, kh: /Харків(?![а-яіїєґ])|Харківськ[а-яіїєґ]*|Харківщин[а-яіїєґ]*/i,
+  zp: /Запоріз[а-яіїєґ]*|Запоріж[а-яіїєґ]*/i, ck: /Черкас[а-яіїєґ]*|Черкащин[а-яіїєґ]*/i, cn: /Чернігів[а-яіїєґ]*|Чернігівщин[а-яіїєґ]*/i,
+  zt: /Житомир[а-яіїєґ]*/i, rv: /Рівн(?:е|ого|ому|енськ[а-яіїєґ]*|ещин[а-яіїєґ]*)(?![а-яіїєґ])/i, tp: /Терноп[а-яіїєґ]*/i,
+  km: /Хмельницьк[а-яіїєґ]*|Хмельниччин[а-яіїєґ]*/i, fr: /Івано-Франківськ[а-яіїєґ]*|Прикарпатт[а-яіїєґ]*/i, zk: /Закарпат[а-яіїєґ]*|Ужгород[а-яіїєґ]*/i
 };
 const ALL = ['kr', 'dp', 'kz', 'dn'];
 const DNP = ['kr', 'dp', 'kz'];
@@ -70,12 +79,15 @@ function explicitCities(t) {
   if (RE.ky.test(t)) c.push('ky');
   if (RE.kv.test(t)) c.push('kv');
   if (RE.od.test(t)) c.push('od');
+  for (const [code, re] of Object.entries(REGIONS)) if (re.test(t)) c.push(code);
   return c;
 }
 // «По всій області»: названа область, але не названо жодного міста чи району
 export const regionWide = (t) => RE.region.test(t) && !RE.dist.test(t) && !explicitCities(t).some((c) => DNP.includes(c));
+const NATION = /(?:у|в|по)\s+(?:усіх|всіх)\s+(?:област|регіон)|по\s+всій\s+(?:Україні|території\s+України)|(?:усіх|всіх)\s+областях\s+України/i;
 export function citiesOf(t, channel) {
   const c = explicitCities(t);
+  if (NATION.test(t) && !/крім|окрім|за\s+винятком/i.test(t) && OPERATORS.has(String(channel || '').toLowerCase())) c.push(...AREA_CODES);
   const home = HOME[String(channel || '').toLowerCase()];
   if (home) c.push(...home);
   if (regionWide(t)) c.push(...ALL);
@@ -156,4 +168,10 @@ export async function fetchTelegram() {
   }));
   const all = results.flatMap((x) => x.posts);
   return { items: analyze(all), feed: buildFeed(all), channels: results.map((x) => ({ channel: x.ch, ok: x.ok, posts: x.posts.length, newest: x.posts.length ? Math.max(...x.posts.map((p) => p.ts)) : null })), ok: results.some((x) => x.ok) };
+}
+
+// Стан офіційних каналів для зони: [{name, ok, ts}] — показуємо в картці статусу як «перевірені джерела»
+export function channelsFor(city, channels) {
+  return (channels || []).filter((c) => OPERATORS.has(String(c.channel).toLowerCase()) && (!HOME[String(c.channel).toLowerCase()] || HOME[String(c.channel).toLowerCase()].includes(city)))
+    .map((c) => ({ name: label(c.channel) + ' (Telegram)', ok: !!c.ok, ts: c.newest || null }));
 }
